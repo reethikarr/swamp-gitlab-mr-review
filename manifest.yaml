@@ -1,6 +1,6 @@
 manifestVersion: 1
 name: "@reethikarr/gitlab-mr-review"
-version: "2026.12.28.3"
+version: "2026.12.28.5"
 description: "Review-sweep methods for @webframp/gitlab: plan, review, approve and flag MRs where I am reviewer or that watched teammates left unclaimed."
 license: MIT
 repository: https://github.com/reethikarr/swamp-gitlab-mr-review
@@ -13,3 +13,6 @@ labels:
   - gitlab
   - merge-requests
   - review
+additionalFiles:
+  - extensions/docs/gitlab-mr-review/README.md
+  - extensions/docs/LICENSE

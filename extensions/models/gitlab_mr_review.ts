@@ -16,6 +16,7 @@
 
 import { z } from "npm:zod@4.4.3";
 
+/** What the sweep decides to do with one MR. */
 export type Action =
   | "skip"
   | "review"
@@ -25,6 +26,7 @@ export type Action =
   | "wait-pipeline"
   | "approve";
 
+/** What the sweep remembers about one MR between runs. */
 export interface MrState {
   approvedByMe: boolean;
   headSha: string;
@@ -78,6 +80,7 @@ export function threadBody(
   };
 }
 
+/** Size of an MR diff: changed lines and changed files. */
 export interface DiffStats {
   lines: number;
   files: number;
@@ -310,6 +313,7 @@ export function countUnresolved(
   return out;
 }
 
+/** A discussion thread as GitLab returns it, with the position of its first note. */
 export interface RawThread {
   id: string;
   notes: (RawNote & {
@@ -322,6 +326,7 @@ export interface RawThread {
   })[];
 }
 
+/** How a thread I started has moved on: replies and whether the code changed. */
 export interface ThreadResponse {
   discussionId: string;
   startedByMe: boolean;
@@ -335,6 +340,7 @@ export interface ThreadResponse {
   diffUnknown: boolean;
 }
 
+/** One file in an MR diff, with its diff text and GitLab's size flags. */
 export interface ChangedFile {
   new_path: string;
   old_path?: string;
@@ -398,6 +404,7 @@ export function threadResponse(
   };
 }
 
+/** The code-change part of a thread response, without who started it. */
 export type ThreadChange = Omit<ThreadResponse, "startedByMe">;
 
 /**
@@ -594,6 +601,7 @@ const itemSchema = z.object({
   sha: z.string(),
 });
 
+/** The extension definition: the sweep methods that plan, review, approve and flag MRs. */
 export const extension = {
   type: "@webframp/gitlab",
   resources: {
