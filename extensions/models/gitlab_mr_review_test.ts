@@ -17,6 +17,7 @@ import {
   parseIssueMr,
   riskReasons,
   staleReason,
+  threadBlock,
   threadBody,
   threadResponse,
 } from "./gitlab_mr_review.ts";
@@ -75,8 +76,8 @@ Deno.test("decide approves when reviewed, resolved and green", () => {
 
 Deno.test("markName is a safe instance name", () => {
   assertEquals(
-    markName("platform-services/pki", 12),
-    "mark_platform-services_pki_12",
+    markName("group/project", 12),
+    "mark_group_project_12",
   );
 });
 
@@ -222,8 +223,8 @@ Deno.test("issueBody links the MR and lists every reason", () => {
 
 Deno.test("checkoutDir is predictable and safe for any project path", () => {
   assertEquals(
-    checkoutDir("platform-services/pki", 335),
-    "/tmp/swamp-mr-review/platform-services_pki-335",
+    checkoutDir("group/project", 335),
+    "/tmp/swamp-mr-review/group_project-335",
   );
   assertEquals(checkoutDir("../x y", 1), "/tmp/swamp-mr-review/_x_y-1");
 });
@@ -236,12 +237,12 @@ Deno.test("parseIssueMr reads project, iid and short sha from a notice issue", (
   const body = [
     "Approve? https://gitlab.example.com/group/project/-/merge_requests/1",
     "",
-    "platform-services/pki!335: T",
+    "group/project!1: T",
     "Head commit: 029eda80",
   ].join("\n");
   assertEquals(parseIssueMr(body), {
-    project: "platform-services/pki",
-    iid: 335,
+    project: "group/project",
+    iid: 1,
     sha: "029eda80",
   });
   assertEquals(parseIssueMr("just a note"), null);
@@ -519,4 +520,36 @@ Deno.test("cloneArgs turns off the LFS filter so git-lfs need not be on PATH", (
     assertEquals(args.includes(c), true, c);
   }
   assertEquals(args.slice(-2), ["https://h/p.git", "/tmp/d"]);
+});
+
+const mineAt = (file?: string, line?: number) => ({
+  notes: [{
+    author: { username: "me" },
+    resolvable: true,
+    position: file ? { new_path: file, new_line: line } : undefined,
+  }],
+});
+
+Deno.test("threadBlock allows a first thread", () => {
+  assertEquals(threadBlock([], "me", undefined, undefined), null);
+});
+
+Deno.test("threadBlock refuses a fifth thread of mine, resolved or not", () => {
+  const four = [1, 2, 3, 4].map((n) => mineAt("a.ts", n));
+  assertEquals(typeof threadBlock(four, "me", "b.ts", 9), "string");
+});
+
+Deno.test("threadBlock does not count other people's threads", () => {
+  const theirs = [1, 2, 3, 4].map(() => ({
+    notes: [{ author: { username: "x" }, resolvable: true }],
+  }));
+  assertEquals(threadBlock(theirs, "me", undefined, undefined), null);
+});
+
+Deno.test("threadBlock refuses a second thread on the same file and line", () => {
+  assertEquals(
+    typeof threadBlock([mineAt("a.ts", 5)], "me", "a.ts", 5),
+    "string",
+  );
+  assertEquals(threadBlock([mineAt("a.ts", 5)], "me", "a.ts", 6), null);
 });
