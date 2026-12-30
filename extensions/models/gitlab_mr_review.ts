@@ -647,6 +647,17 @@ export const extension = {
       lifetime: "7d",
       garbageCollection: 5,
     },
+    reviewScope: {
+      description:
+        "Every open MR the sweep covers: mine as reviewer plus unclaimed watched ones",
+      schema: z.object({
+        reviewer: z.string(),
+        items: z.array(itemSchema),
+        listedAt: z.string(),
+      }),
+      lifetime: "7d",
+      garbageCollection: 5,
+    },
     reviewMark: {
       description: "The head commit of an MR that went through a review",
       schema: z.object({
@@ -776,6 +787,21 @@ export const extension = {
           reviewer: me,
           items: due,
           plannedAt: new Date().toISOString(),
+        });
+        return { dataHandles: [handle] };
+      },
+    },
+  }, {
+    list_review_scope: {
+      description:
+        "List every open MR the sweep covers, reviewed already or not, so follow-up reaches unclaimed watched MRs too",
+      arguments: z.object({}),
+      execute: async (_args: Record<string, never>, ctx: MethodContext) => {
+        const { me, items } = await myMrs(ctx);
+        const handle = await ctx.writeResource("reviewScope", "review_scope", {
+          reviewer: me,
+          items,
+          listedAt: new Date().toISOString(),
         });
         return { dataHandles: [handle] };
       },
