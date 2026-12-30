@@ -313,6 +313,37 @@ export function countUnresolved(
   return out;
 }
 
+/** Most threads I may have on one MR, open or resolved. */
+export const MAX_MY_THREADS = 4;
+
+/**
+ * Why a new thread must not be posted, or null when it may be. Blocks a fifth
+ * thread of mine on the MR and a second one on the same file and line.
+ */
+export function threadBlock(
+  threads: {
+    notes: (RawNote & {
+      position?: { new_path?: string; new_line?: number | null };
+    })[];
+  }[],
+  me: string,
+  filePath: string | undefined,
+  line: number | undefined,
+): string | null {
+  const mine = threads.filter((t) => t.notes[0]?.author?.username === me);
+  if (mine.length >= MAX_MY_THREADS) {
+    return `already ${mine.length} threads of mine on this MR (max ${MAX_MY_THREADS})`;
+  }
+  if (filePath && line) {
+    const dup = mine.some((t) =>
+      t.notes[0]?.position?.new_path === filePath &&
+      t.notes[0]?.position?.new_line === line
+    );
+    if (dup) return `a thread of mine already exists at ${filePath}:${line}`;
+  }
+  return null;
+}
+
 /** A discussion thread as GitLab returns it, with the position of its first note. */
 export interface RawThread {
   id: string;
@@ -775,6 +806,15 @@ export const extension = {
         const path = `/projects/${
           encodeURIComponent(args.project)
         }/merge_requests/${args.iid}`;
+        const me = (await (await api(ctx, "/user")).json()).username as string;
+        const existing = await getAll<
+          Parameters<typeof threadBlock>[0][number]
+        >(ctx, `${path}/discussions`);
+        const block = threadBlock(existing, me, args.filePath, args.line);
+        if (block) {
+          ctx.logger.info("Not posting thread: {block}", { block });
+          return { dataHandles: [] };
+        }
         const refs = (await (await api(ctx, path)).json()).diff_refs;
         const response = await api(ctx, `${path}/discussions`, {
           method: "POST",
